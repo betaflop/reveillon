@@ -44,6 +44,8 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
     <p class="small">Le compte et les photos restent sur cet appareil, dans ce navigateur. Rien n'est envoyé sur internet.</p>
   </form>
 
+  <div id="home" class="card" style="text-align:center"><div class="small">✨ Nouvel An dans ✨</div><div id="homeTime"></div></div>
+
   <section id="guest" class="card hide" style="max-width:420px;margin:auto;text-align:center">
     <h2>Ajoute tes photos à la soirée</h2>
     <p>Elles défileront sur le grand écran.</p>
@@ -86,21 +88,13 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
       <p id="startMsg" class="msg"></p>
     </div>
   </section>
-  <section id="invites" class="card hide">
-    <h2>QR code des invités</h2>
-    <div id="activate">
-      <p class="small">Pas encore activé sur cet appareil. Colle ici ton lien secret (une seule fois).</p>
-      <form id="actForm" class="row"><input id="actCode" placeholder="Colle le lien secret" autocomplete="off" required style="flex:1;min-width:200px"><button class="gold">Activer le QR code</button></form>
-      <p id="actMsg" class="msg" role="status"></p>
-    </div>
-    <div id="qrBox" class="hide">
-      <p class="small">Les invités scannent ce code. Leurs photos rejoignent le diaporama, qui tourne en boucle.</p>
-      <div id="qrBig" style="width:200px;background:#fff;border-radius:12px"></div>
-      <p class="small" id="guestLink" style="word-break:break-all"></p>
-      <p id="guestInfo" class="small"></p>
-      <button id="reload">Actualiser</button>
-      <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
-    </div>
+  <section id="invites" class="card hide" style="text-align:center">
+    <h2>📸 QR code des invités</h2>
+    <p class="small">Scanne pour ajouter des photos au diaporama.</p>
+    <div id="qrBig" style="width:220px;margin:auto;background:#fff;border-radius:12px;overflow:hidden"></div>
+    <p id="guestInfo" class="small">Préparation du QR code…</p>
+    <button id="reload">Actualiser</button>
+    <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px;text-align:left"></div>
   </section>
 </main>
 
@@ -123,10 +117,27 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
 #ctrl button{background:#0009}
 #show.idle #ctrl{opacity:0}#show.idle{cursor:none}
 </style>
+<style>
+#garland{position:fixed;left:0;right:0;top:0;height:26px;display:flex;justify-content:space-around;pointer-events:none;z-index:4;border-top:2px solid #56618f}
+#garland i{width:11px;height:17px;border-radius:50%;margin-top:3px;background:var(--c);box-shadow:0 0 14px 3px var(--c);animation:tw 1.8s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes tw{50%{opacity:.35;box-shadow:0 0 4px var(--c)}}
+#deco{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+#homeTime{font:700 clamp(28px,7vw,52px)/1.2 Fraunces,Georgia,serif;color:var(--or);font-variant-numeric:tabular-nums}
+.card{box-shadow:0 10px 40px #0006,inset 0 1px 0 #ffffff14}
+h1{text-shadow:0 0 30px #f2a93b80}
+#frame{position:absolute;inset:8px;border:2px solid #f2c66d80;border-radius:16px;box-shadow:0 0 30px #f2a93b40 inset;pointer-events:none}
+#toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:var(--or);color:#111;font-weight:700;padding:10px 22px;border-radius:30px;white-space:nowrap}
+#toast:empty{display:none}
+@media(prefers-reduced-motion:reduce){#garland i{animation:none}}
+</style>
+<div id="garland" aria-hidden="true"></div>
+<canvas id="deco" aria-hidden="true"></canvas>
 <div id="show" class="hide">
   <div class="layer"></div><div class="layer"></div>
+  <div id="frame" aria-hidden="true"></div>
   <canvas id="fx"></canvas>
-  <div id="qrShow" class="hide" style="position:absolute;left:14px;top:14px;width:clamp(120px,13vw,220px);background:#fff;color:#111;border-radius:12px;text-align:center;font-weight:700;font-size:clamp(12px,1.1vw,17px);padding-bottom:6px"><div></div>Ajoute tes photos !</div>
+  <div id="qrShow" class="hide" style="position:absolute;left:14px;top:14px;width:clamp(120px,13vw,220px);background:#fff;color:#111;border-radius:12px;text-align:center;font-weight:700;font-size:clamp(12px,1.1vw,17px);padding-bottom:6px"><div></div>Ajoute tes photos !<div id="qrCount" style="font-weight:400"></div></div>
+  <div id="toast" role="status"></div>
   <div id="count"><small id="label"></small><div id="time"></div></div>
   <div id="big"></div>
   <div id="wish" class="hide"><b>Bonne année</b><span id="year"></span></div>
@@ -2509,13 +2520,18 @@ async function shrink(f){
     return await new Promise((ok,ko)=>c.toBlob(x=>x?ok(x):ko(new Error('mémoire insuffisante')),'image/jpeg',.86));
   }finally{im.onload=im.onerror=null;im.src='';c.width=c.height=0;URL.revokeObjectURL(url)}
 }
+async function digest(blob){
+  const d=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+  return [...new Uint8Array(d)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
 async function add(list){
-  const target=album.id,files=[...list];let n=0,bad=0;
+  const target=album.id,files=[...list];let n=0,bad=0,dup=0;
+  const known=new Set;for(const p of photos)known.add(await digest(p.blob));
   for(const f of files){
-    $('status').textContent=`Ajout en cours… ${n+bad+1} / ${files.length}`;
-    try{await put('photos',{id:uid(),album:target,name:f.name,date:await takenAt(f),blob:await shrink(f)});n++}catch(e){bad++}
+    $('status').textContent=`Ajout en cours… ${n+bad+dup+1} / ${files.length}`;
+    try{const blob=await shrink(f),h=await digest(blob);if(known.has(h)){dup++;continue}await put('photos',{id:uid(),album:target,name:f.name,date:await takenAt(f),blob});known.add(h);n++}catch(e){bad++}
   }
-  if(album.id===target){await refresh();$('status').textContent=`${n} photo(s) ajoutée(s).`+(bad?` ${bad} non lue(s) (format HEIC ? Convertis en JPEG) ou stockage plein.`:'')}
+  if(album.id===target){await refresh();$('status').textContent=`${n} photo(s) ajoutée(s).`+(dup?` ${dup} doublon(s) ignoré(s).`:'')+(bad?` ${bad} non lue(s) (format HEIC ? Convertis en JPEG) ou stockage plein.`:'')}
 }
 $('files').onchange=e=>{add(e.target.files).then(()=>e.target.value='')};
 const drop=$('drop');
@@ -2540,23 +2556,25 @@ async function rpc(fn,extra){
 const guestUrl=()=>location.origin+location.pathname+'#e='+ADMIN.id;
 function drawQr(el){const q=qrcode(0,'M');q.addData(guestUrl());q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:12,scalable:true})}
 async function guestPanel(){
-  $('activate').classList.toggle('hide',!!ADMIN);$('qrBox').classList.toggle('hide',!ADMIN);if(!ADMIN)return;
-  drawQr($('qrBig'));$('guestLink').textContent=guestUrl();
+  try{await ensureEvent()}catch(e){$('guestInfo').textContent="Pas de connexion : clique sur Actualiser pour obtenir le QR code.";return}
+  drawQr($('qrBig'));
   try{
     const names=await rpc('nye_list');$('guestInfo').textContent=names.length+' photo(s) reçue(s).';
     $('ggrid').replaceChildren(...names.map(n=>{const d=document.createElement('div');d.className='th';const im=new Image;im.src=pub(n);im.loading='lazy';im.alt='Photo invité';const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','Retirer');x.onclick=async()=>{await rpc('nye_hide',{photo:n});guestPanel()};d.append(im,x);return d}));
   }catch(e){$('guestInfo').textContent="Impossible de joindre le serveur des invités."}
 }
 $('reload').onclick=guestPanel;
-$('actForm').onsubmit=async e=>{
-  e.preventDefault();
-  const m=$('actCode').value.match(/([a-z0-9]{12})\.([a-z0-9]{32})\s*$/);
-  let good=false;
-  if(m){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m[2]));good=[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')==="78994b01891f619ff9e54234377f9e5947043d35ff73dbb155d139961cf23611"&&m[1]==='ptdp5wt8tm5x'}
-  if(!good){$('actMsg').textContent="Ce n'est pas le bon lien. Copie-le en entier.";return}
-  ADMIN={id:m[1],secret:m[2]};try{localStorage.setItem('nye.admin',m[1]+'.'+m[2])}catch(x){}
-  $('actCode').value=$('actMsg').textContent='';guestPanel();
-};
+const rand=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');
+let creating=null;
+function ensureEvent(){
+  if(ADMIN)return Promise.resolve();
+  return creating=creating||(async()=>{
+    const id=rand(12),secret=rand(32);
+    const r=await fetch(SB+'/rest/v1/rpc/nye_create',{method:'POST',headers:{...HEAD,'Content-Type':'application/json'},body:JSON.stringify({ev:id,secret})});
+    if(!r.ok)throw new Error(r.status);
+    ADMIN={id,secret};try{localStorage.setItem('nye.admin',id+'.'+secret)}catch(e){}
+  })().finally(()=>creating=null);
+}
 let seen=new Set,first=true;
 async function poll(){
   let names;try{names=await rpc('nye_list')}catch(e){return}
@@ -2565,6 +2583,8 @@ async function poll(){
   order=order.filter(u=>!u.startsWith(SB)||live.has(u));
   const fresh=[...live].filter(u=>!seen.has(u));fresh.forEach(u=>seen.add(u));
   const empty=!layers[cur].firstChild;
+  $('toast').textContent=!first&&fresh.length?`📸 ${fresh.length} nouvelle(s) photo(s) des invités !`:'';
+  $('qrCount').textContent=live.size?live.size+' photo(s) reçue(s)':'';
   if(first)order.push(...fresh);else order.splice(idx+1,0,...fresh);
   first=false;if(empty&&order.length)slide(1);
 }
@@ -2577,12 +2597,12 @@ async function sendOne(job){
   let why;
   for(let t=0;t<3;t++){
     try{
+      job.name=job.name||`${guestEvent}/0_${await digest(job.f)}.jpg`;
       job.body=job.body||await shrink(job.f);
-      job.name=job.name||`${guestEvent}/${Math.max(0,Math.floor(await takenAt(job.f)))}_${uid()}.jpg`;
       const r=await fetch(SB+'/storage/v1/object/nye-photos/'+job.name,{method:'POST',headers:{...HEAD,'Content-Type':'image/jpeg'},body:job.body});
       if(r.ok)return null;
       const txt=(await r.text()).slice(0,120);
-      if(/Duplicate|already exists/i.test(txt))return null;
+      if(/Duplicate|already exists/i.test(txt))return 'dup';
       why='erreur '+r.status+' '+txt;
     }catch(e){why=String(e.message||e.name||e).slice(0,120)}
     await pause(1000*(t+1)*(t+1));
@@ -2591,16 +2611,17 @@ async function sendOne(job){
 }
 async function sendAll(jobs){
   $('gfiles').disabled=true;$('gretry').classList.add('hide');
-  let ok=0,why='',lock=null;failed=[];
+  let ok=0,dup=0,why='',lock=null;failed=[];
   try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
   for(const job of jobs){
-    $('gstatus').textContent=`Envoi ${ok+failed.length+1} / ${jobs.length}… Garde cette page ouverte.`;
+    $('gstatus').textContent=`Envoi ${ok+dup+failed.length+1} / ${jobs.length}… Garde cette page ouverte.`;
     const err=await sendOne(job);
-    if(err){why=err;job.body=null;failed.push(job)}else{ok++;job.body=null}
+    job.body=null;
+    if(err==='dup')dup++;else if(err){why=err;failed.push(job)}else ok++;
   }
   lock?.release().catch(()=>{});
-  $('gstatus').textContent=`${ok} photo(s) envoyée(s) sur ${jobs.length}.`+(failed.length?` Non envoyées : ${failed.length} (${why}).`:' Merci ! 🎉');
-  $('gretry').classList.toggle('hide',!failed.length);$('gfiles').disabled=false;
+  $('gstatus').textContent=`${ok} photo(s) envoyée(s) sur ${jobs.length}.`+(dup?` ${dup} déjà là (pas de doublon).`:'')+(failed.length?` Non envoyées : ${failed.length} (${why}).`:' Merci ! 🎉');
+  $('gretry').classList.toggle('hide',!failed.length);if(ok&&!failed.length)confetti(120);$('gfiles').disabled=false;
 }
 $('gfiles').onchange=e=>{const jobs=[...e.target.files].map(f=>({f}));if(jobs.length)sendAll(jobs).then(()=>{if(!failed.length)e.target.value=''})};
 $('gretry').onclick=()=>sendAll(failed);
@@ -2630,8 +2651,9 @@ function launch(rehearsal){
   try{ac=ac||new AudioContext;ac.resume()}catch(e){}
   const m=$('music').files[0];if(m){audio=new Audio(URL.createObjectURL(m));audio.loop=true;audio.play().catch(()=>{})}
   full();navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{});
-  seen=new Set;first=true;$('qrShow').classList.toggle('hide',!ADMIN);
-  if(ADMIN){drawQr($('qrShow').firstChild);poll();poller=setInterval(poll,8000)}
+  seen=new Set;first=true;$('toast').textContent=$('qrCount').textContent='';$('qrShow').classList.toggle('hide',!ADMIN);
+  const begin=()=>{if($('show').classList.contains('hide'))return;$('qrShow').classList.remove('hide');drawQr($('qrShow').firstChild);poll();clearInterval(poller);poller=setInterval(poll,8000)};
+  ensureEvent().then(begin).catch(()=>{});
   slide(1);clock();tick=setInterval(clock,200);wake();
 }
 function clock(){
@@ -2717,6 +2739,30 @@ function frame(t){
 }
 function stopFx(){cancelAnimationFrame(raf);rockets=[];sparks=[];cx.clearRect(0,0,cv.width,cv.height)}
 addEventListener('resize',()=>{if(midnight){cv.width=innerWidth;cv.height=innerHeight}});
+
+/* Décorations */
+const colors=['#f2c66d','#ff6b8b','#6be3c0','#7fb2ff'];
+for(let i=0;i<Math.min(28,innerWidth/45|0);i++){const b=document.createElement('i');b.style.setProperty('--c',colors[i%4]);b.style.setProperty('--d',(i%5)*.35+'s');$('garland').append(b)}
+function homeClock(){
+  const s=Math.max(0,Math.floor((new Date(2027,0,1)-Date.now())/1000)),p=n=>String(n).padStart(2,'0');
+  $('homeTime').textContent=s?`${s/86400|0} j ${p((s/3600|0)%24)} h ${p((s/60|0)%60)} min ${p(s%60)} s`:'Bonne année 2027 ! 🎉';
+}
+homeClock();setInterval(homeClock,1000);
+const dc=$('deco'),dx=dc.getContext('2d');let bits=[];
+function size(){dc.width=innerWidth;dc.height=innerHeight}size();addEventListener('resize',size);
+const bit=(y,burst)=>({x:Math.random()*innerWidth,y,v:burst?120+Math.random()*180:14+Math.random()*30,r:1+Math.random()*(burst?4:2),c:colors[Math.random()*(burst?4:1)|0],w:Math.random()*6,burst});
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)for(let i=0;i<45;i++)bits.push(bit(Math.random()*innerHeight));
+function confetti(n){for(let i=0;i<n;i++)bits.push(bit(-Math.random()*innerHeight*.6,true))}
+let before=performance.now();
+requestAnimationFrame(function fall(t){
+  const d=Math.min((t-before)/1000,.05);before=t;dx.clearRect(0,0,dc.width,dc.height);
+  bits=bits.filter(p=>{
+    p.y+=p.v*d;p.x+=Math.sin(t/900+p.w)*14*d;
+    if(p.y>dc.height+8){if(p.burst)return false;p.y=-8}
+    dx.globalAlpha=p.burst?1:.5;dx.fillStyle=p.c;dx.beginPath();dx.arc(p.x,p.y,p.r,0,7);dx.fill();return true;
+  });
+  requestAnimationFrame(fall);
+});
 </script>
 </body>
 </html>
