@@ -49,6 +49,7 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
     <p>Elles défileront sur le grand écran.</p>
     <label class="gold" style="display:block;padding:14px;border-radius:10px;cursor:pointer">📷 Choisir mes photos<input id="gfiles" type="file" accept="image/*" multiple class="hide"></label>
     <p id="gstatus" role="status"></p>
+    <button type="button" id="gretry" class="gold hide">Renvoyer les photos ratées</button>
     <p class="small">Envoie seulement des photos que tout le monde peut voir. Elles sont mises en ligne et accessibles à qui en a le lien.</p>
   </section>
 
@@ -2499,13 +2500,14 @@ async function takenAt(f){
   return f.lastModified;
 }
 async function shrink(f){
-  const url=URL.createObjectURL(f);
-  try{const im=new Image;im.src=url;await im.decode();
+  const url=URL.createObjectURL(f),im=new Image,c=document.createElement('canvas');
+  try{
+    await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(new Error('photo illisible sur ce téléphone'));im.src=url});
     const k=Math.min(1,1920/Math.max(im.naturalWidth,im.naturalHeight));
-    const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    return await new Promise((ok,ko)=>c.toBlob(b=>b?ok(b):ko(),'image/jpeg',.86));
-  }finally{URL.revokeObjectURL(url)}
+    return await new Promise((ok,ko)=>c.toBlob(x=>x?ok(x):ko(new Error('mémoire insuffisante')),'image/jpeg',.86));
+  }finally{im.onload=im.onerror=null;im.src='';c.width=c.height=0;URL.revokeObjectURL(url)}
 }
 async function add(list){
   const target=album.id,files=[...list];let n=0,bad=0;
@@ -2569,19 +2571,39 @@ async function poll(){
 
 /* Page des invités */
 const guestEvent=hp.get('e');
-$('gfiles').onchange=async e=>{
-  const files=[...e.target.files];let ok=0,ko=0,why='';e.target.disabled=true;
-  for(const f of files){
-    $('gstatus').textContent=`Envoi ${ok+ko+1} / ${files.length}…`;
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+let failed=[];
+async function sendOne(job){
+  let why;
+  for(let t=0;t<3;t++){
     try{
-      const body=await shrink(f),name=`${guestEvent}/${Math.max(0,Math.floor(await takenAt(f)))}_${uid()}.jpg`;
-      const r=await fetch(SB+'/storage/v1/object/nye-photos/'+name,{method:'POST',headers:{...HEAD,'Content-Type':'image/jpeg'},body});
-      if(r.ok)ok++;else{ko++;why='erreur '+r.status+' '+(await r.text()).slice(0,120)}
-    }catch(err){ko++;why=String(err.message||err).slice(0,120)}
+      job.body=job.body||await shrink(job.f);
+      job.name=job.name||`${guestEvent}/${Math.max(0,Math.floor(await takenAt(job.f)))}_${uid()}.jpg`;
+      const r=await fetch(SB+'/storage/v1/object/nye-photos/'+job.name,{method:'POST',headers:{...HEAD,'Content-Type':'image/jpeg'},body:job.body});
+      if(r.ok)return null;
+      const txt=(await r.text()).slice(0,120);
+      if(/Duplicate|already exists/i.test(txt))return null;
+      why='erreur '+r.status+' '+txt;
+    }catch(e){why=String(e.message||e.name||e).slice(0,120)}
+    await pause(1000*(t+1)*(t+1));
   }
-  $('gstatus').textContent=(ok?`Merci ! ${ok} photo(s) envoyée(s) 🎉`:'')+(ko?` ${ko} photo(s) non envoyée(s) (${why}).`:'');
-  e.target.disabled=false;e.target.value='';
-};
+  return why;
+}
+async function sendAll(jobs){
+  $('gfiles').disabled=true;$('gretry').classList.add('hide');
+  let ok=0,why='',lock=null;failed=[];
+  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+  for(const job of jobs){
+    $('gstatus').textContent=`Envoi ${ok+failed.length+1} / ${jobs.length}… Garde cette page ouverte.`;
+    const err=await sendOne(job);
+    if(err){why=err;job.body=null;failed.push(job)}else{ok++;job.body=null}
+  }
+  lock?.release().catch(()=>{});
+  $('gstatus').textContent=`${ok} photo(s) envoyée(s) sur ${jobs.length}.`+(failed.length?` Non envoyées : ${failed.length} (${why}).`:' Merci ! 🎉');
+  $('gretry').classList.toggle('hide',!failed.length);$('gfiles').disabled=false;
+}
+$('gfiles').onchange=e=>{const jobs=[...e.target.files].map(f=>({f}));if(jobs.length)sendAll(jobs).then(()=>{if(!failed.length)e.target.value=''})};
+$('gretry').onclick=()=>sendAll(failed);
 if(guestEvent)view('guest');
 addEventListener('hashchange',()=>location.reload());
 
