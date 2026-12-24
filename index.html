@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&display=swap" rel="stylesheet">
 <style>
+html{background:#0c1128;min-height:100%}
 :root{--bg:#0b1026;--card:#161d3d;--line:#2c3562;--txt:#f4f1e8;--mut:#a3a9c9;--or:#f2c66d}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1d2757,var(--bg) 70%) fixed;color:var(--txt);font:16px/1.5 system-ui,sans-serif}
@@ -74,15 +75,6 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
       <p id="status" class="small"></p>
       <div id="grid"></div>
     </div>
-    <div class="card hide" id="invites">
-      <h2>Photos des invités</h2>
-      <p class="small">Les invités scannent ce code. Leurs photos rejoignent le diaporama, qui tourne en boucle.</p>
-      <div id="qrBig" style="width:200px;background:#fff;border-radius:12px"></div>
-      <p class="small" id="guestLink" style="word-break:break-all"></p>
-      <p id="guestInfo" class="small"></p>
-      <button id="reload">Actualiser</button>
-      <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
-    </div>
     <div class="card">
       <h2>Lancement</h2>
       <p class="row"><label>Durée par photo
@@ -91,6 +83,22 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
       <p><label>Musique (facultatif)<br><input type="file" id="music" accept="audio/*" style="max-width:100%"></label></p>
       <div class="row"><button class="gold" id="start">▶ Lancer l'album</button><button id="rehearse">Répétition : minuit dans 15 s</button></div>
       <p id="startMsg" class="msg"></p>
+    </div>
+  </section>
+  <section id="invites" class="card hide">
+    <h2>QR code des invités</h2>
+    <div id="activate">
+      <p class="small">Pas encore activé sur cet appareil. Colle ici ton lien secret (une seule fois).</p>
+      <form id="actForm" class="row"><input id="actCode" placeholder="Colle le lien secret" autocomplete="off" required style="flex:1;min-width:200px"><button class="gold">Activer le QR code</button></form>
+      <p id="actMsg" class="msg" role="status"></p>
+    </div>
+    <div id="qrBox" class="hide">
+      <p class="small">Les invités scannent ce code. Leurs photos rejoignent le diaporama, qui tourne en boucle.</p>
+      <div id="qrBig" style="width:200px;background:#fff;border-radius:12px"></div>
+      <p class="small" id="guestLink" style="word-break:break-all"></p>
+      <p id="guestInfo" class="small"></p>
+      <button id="reload">Actualiser</button>
+      <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
     </div>
   </section>
 </main>
@@ -2456,7 +2464,8 @@ $('auth').onsubmit=async e=>{
   }else if(!u||u.hash!==await hash(pw,u.salt))return $('authMsg').textContent="Pseudo ou mot de passe incorrect.";
   me={id,name:u?u.name:name};$('pass').value='';$('authMsg').textContent='';showAlbums();
 };
-function view(v){for(const x of['auth','albumsView','albumView','guest'])$(x).classList.toggle('hide',x!==v)}
+function view(v){for(const x of['auth','albumsView','albumView','guest'])$(x).classList.toggle('hide',x!==v);
+  const host=v==='albumsView'||v==='albumView';$('invites').classList.toggle('hide',!host);if(host)guestPanel()}
 $('logout').onclick=()=>{me=null;view('auth')};
 
 /* Albums */
@@ -2467,7 +2476,7 @@ async function showAlbums(){
   if(!list.length)$('albums').textContent="Aucun album pour l'instant : crée le premier.";
 }
 $('newAlbum').onsubmit=async e=>{e.preventDefault();const a={id:uid(),owner:me.id,name:$('albumName').value.trim()};if(!a.name)return;await put('albums',a);$('albumName').value='';openAlbum(a)};
-async function openAlbum(a){album=a;view('albumView');$('title').textContent=a.name;$('status').textContent=$('startMsg').textContent='';armed=false;$('delAlbum').textContent="Supprimer l'album";await refresh();guestPanel()}
+async function openAlbum(a){album=a;view('albumView');$('title').textContent=a.name;$('status').textContent=$('startMsg').textContent='';armed=false;$('delAlbum').textContent="Supprimer l'album";await refresh()}
 async function refresh(){
   photos=(await all('photos')).filter(p=>p.album===album.id).sort((a,b)=>a.date-b.date);
   urls.forEach(URL.revokeObjectURL);urls=photos.map(p=>URL.createObjectURL(p.blob));
@@ -2529,7 +2538,7 @@ async function rpc(fn,extra){
 const guestUrl=()=>location.origin+location.pathname+'#e='+ADMIN.id;
 function drawQr(el){const q=qrcode(0,'M');q.addData(guestUrl());q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:12,scalable:true})}
 async function guestPanel(){
-  $('invites').classList.toggle('hide',!ADMIN);if(!ADMIN)return;
+  $('activate').classList.toggle('hide',!!ADMIN);$('qrBox').classList.toggle('hide',!ADMIN);if(!ADMIN)return;
   drawQr($('qrBig'));$('guestLink').textContent=guestUrl();
   try{
     const names=await rpc('nye_list');$('guestInfo').textContent=names.length+' photo(s) reçue(s).';
@@ -2537,6 +2546,15 @@ async function guestPanel(){
   }catch(e){$('guestInfo').textContent="Impossible de joindre le serveur des invités."}
 }
 $('reload').onclick=guestPanel;
+$('actForm').onsubmit=async e=>{
+  e.preventDefault();
+  const m=$('actCode').value.match(/([a-z0-9]{12})\.([a-z0-9]{32})\s*$/);
+  let good=false;
+  if(m){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m[2]));good=[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')==="78994b01891f619ff9e54234377f9e5947043d35ff73dbb155d139961cf23611"&&m[1]==='ptdp5wt8tm5x'}
+  if(!good){$('actMsg').textContent="Ce n'est pas le bon lien. Copie-le en entier.";return}
+  ADMIN={id:m[1],secret:m[2]};try{localStorage.setItem('nye.admin',m[1]+'.'+m[2])}catch(x){}
+  $('actCode').value=$('actMsg').textContent='';guestPanel();
+};
 let seen=new Set,first=true;
 async function poll(){
   let names;try{names=await rpc('nye_list')}catch(e){return}
@@ -2552,16 +2570,16 @@ async function poll(){
 /* Page des invités */
 const guestEvent=hp.get('e');
 $('gfiles').onchange=async e=>{
-  const files=[...e.target.files];let ok=0,ko=0;e.target.disabled=true;
+  const files=[...e.target.files];let ok=0,ko=0,why='';e.target.disabled=true;
   for(const f of files){
     $('gstatus').textContent=`Envoi ${ok+ko+1} / ${files.length}…`;
     try{
       const body=await shrink(f),name=`${guestEvent}/${Math.max(0,Math.floor(await takenAt(f)))}_${uid()}.jpg`;
       const r=await fetch(SB+'/storage/v1/object/nye-photos/'+name,{method:'POST',headers:{...HEAD,'Content-Type':'image/jpeg'},body});
-      r.ok?ok++:ko++;
-    }catch(err){ko++}
+      if(r.ok)ok++;else{ko++;why='erreur '+r.status+' '+(await r.text()).slice(0,120)}
+    }catch(err){ko++;why=String(err.message||err).slice(0,120)}
   }
-  $('gstatus').textContent=(ok?`Merci ! ${ok} photo(s) envoyée(s) 🎉`:'')+(ko?` ${ko} photo(s) non envoyée(s).`:'');
+  $('gstatus').textContent=(ok?`Merci ! ${ok} photo(s) envoyée(s) 🎉`:'')+(ko?` ${ko} photo(s) non envoyée(s) (${why}).`:'');
   e.target.disabled=false;e.target.value='';
 };
 if(guestEvent)view('guest');
