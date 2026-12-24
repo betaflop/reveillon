@@ -81,6 +81,9 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
     </div>
     <div class="card">
       <h2>Lancement</h2>
+      <p><button type="button" id="manage">Voir ou retirer les photos des invités</button></p>
+      <div id="invites" class="hide"><p id="guestInfo" class="small"></p><button type="button" id="reload">Actualiser</button>
+        <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div></div>
       <p class="row"><label>Durée par photo
         <select id="speed"><option value="4">4 secondes</option><option value="6" selected>6 secondes</option><option value="9">9 secondes</option><option value="15">15 secondes</option></select></label>
         <label><input type="checkbox" id="shuffle"> Ordre mélangé</label></p>
@@ -88,14 +91,6 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
       <div class="row"><button class="gold" id="start">▶ Lancer l'album</button><button id="rehearse">Répétition : minuit dans 15 s</button></div>
       <p id="startMsg" class="msg"></p>
     </div>
-  </section>
-  <section id="invites" class="card hide" style="text-align:center">
-    <h2>📸 QR code des invités</h2>
-    <p class="small">Scanne pour ajouter des photos au diaporama.</p>
-    <div id="qrBig" style="width:220px;margin:auto;background:#fff;border-radius:12px;overflow:hidden"></div>
-    <p id="guestInfo" class="small">Préparation du QR code…</p>
-    <button id="reload">Actualiser</button>
-    <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px;text-align:left"></div>
   </section>
 </main>
 
@@ -2479,7 +2474,7 @@ $('auth').onsubmit=async e=>{
   me={id,name:u?u.name:name};$('pass').value='';$('authMsg').textContent='';showAlbums();
 };
 function view(v){for(const x of['auth','albumsView','albumView','guest'])$(x).classList.toggle('hide',x!==v);
-  const host=v==='albumsView'||v==='albumView';$('invites').classList.toggle('hide',!host);if(host)guestPanel()}
+  $('invites').classList.add('hide')}
 $('logout').onclick=()=>{me=null;view('auth')};
 
 /* Albums */
@@ -2531,7 +2526,7 @@ async function add(list){
   const known=new Set;for(const p of photos)known.add(await digest(p.blob));
   for(const f of files){
     $('status').textContent=`Ajout en cours… ${n+bad+dup+1} / ${files.length}`;
-    try{const blob=await shrink(f),h=await digest(blob);if(known.has(h)){dup++;continue}await put('photos',{id:uid(),album:target,name:f.name,date:await takenAt(f),blob});known.add(h);n++}catch(e){bad++}
+    try{const blob=await shrink(f),h=await digest(blob);if(known.has(h)){dup++;continue}await put('photos',{id:uid(),album:target,name:f.name,date:await takenAt(f),blob,sig:await digest(f)});known.add(h);n++}catch(e){bad++}
   }
   if(album.id===target){await refresh();$('status').textContent=`${n} photo(s) ajoutée(s).`+(dup?` ${dup} doublon(s) ignoré(s).`:'')+(bad?` ${bad} non lue(s) (format HEIC ? Convertis en JPEG) ou stockage plein.`:'')}
 }
@@ -2558,14 +2553,14 @@ async function rpc(fn,extra){
 const guestUrl=()=>location.origin+location.pathname+'#e='+ADMIN.id;
 function drawQr(el){const q=qrcode(0,'M');q.addData(guestUrl());q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:12,scalable:true})}
 async function guestPanel(){
-  try{await ensureEvent()}catch(e){$('guestInfo').textContent="Pas de connexion : clique sur Actualiser pour obtenir le QR code.";return}
-  drawQr($('qrBig'));
+  try{await ensureEvent()}catch(e){$('guestInfo').textContent="Pas de connexion : clique sur Actualiser.";return}
   try{
     const names=await rpc('nye_list');$('guestInfo').textContent=names.length+' photo(s) reçue(s).';
     $('ggrid').replaceChildren(...names.map(n=>{const d=document.createElement('div');d.className='th';const im=new Image;im.src=pub(n);im.loading='lazy';im.alt='Photo invité';const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','Retirer');x.onclick=async()=>{await rpc('nye_hide',{photo:n});guestPanel()};d.append(im,x);return d}));
   }catch(e){$('guestInfo').textContent="Impossible de joindre le serveur des invités."}
 }
 $('reload').onclick=guestPanel;
+$('manage').onclick=()=>{if(!$('invites').classList.toggle('hide'))guestPanel()};
 const rand=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');
 let creating=null;
 function ensureEvent(){
@@ -2587,7 +2582,8 @@ function celebrate(){confetti(220);popSound()}
 async function poll(){
   let rows;try{rows=await rpc('nye_list_who')}catch(e){return}
   if($('show').classList.contains('hide'))return;
-  const live=new Map(rows.map(r=>[pub(r.photo),r.who||'Un invité']));
+  const mine=new Set(photos.map(p=>p.sig));
+  const live=new Map(rows.filter(r=>!mine.has(r.photo.split('_')[1].replace('.jpg',''))).map(r=>[pub(r.photo),r.who||'Un invité']));
   order=order.filter(u=>!u.startsWith(SB)||live.has(u));
   const fresh=[...live.keys()].filter(u=>!seen.has(u));fresh.forEach(u=>seen.add(u));
   $('qrCount').textContent=live.size?live.size+' photo(s) reçue(s)':'';
