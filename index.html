@@ -49,6 +49,7 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
   <section id="guest" class="card hide" style="max-width:420px;margin:auto;text-align:center">
     <h2>Ajoute tes photos à la soirée</h2>
     <p>Elles défileront sur le grand écran.</p>
+    <p><input id="gname" placeholder="Ton prénom" maxlength="20" autocomplete="given-name" aria-label="Ton prénom" style="width:100%;box-sizing:border-box;text-align:center"></p>
     <label class="gold" style="display:block;padding:14px;border-radius:10px;cursor:pointer">📷 Choisir mes photos<input id="gfiles" type="file" accept="image/*" multiple class="hide"></label>
     <p id="gstatus" role="status"></p>
     <button type="button" id="gretry" class="gold hide">Renvoyer les photos ratées</button>
@@ -128,6 +129,7 @@ h1{text-shadow:0 0 30px #f2a93b80}
 #frame{position:absolute;inset:8px;border:2px solid #f2c66d80;border-radius:16px;box-shadow:0 0 30px #f2a93b40 inset;pointer-events:none}
 #toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:var(--or);color:#111;font-weight:700;padding:10px 22px;border-radius:30px;white-space:nowrap}
 #toast:empty{display:none}
+#toast{font-size:clamp(16px,2.6vw,34px);white-space:normal;width:max-content;max-width:70vw;text-align:center;box-shadow:0 0 40px #f2a93b}
 @media(prefers-reduced-motion:reduce){#garland i{animation:none}}
 </style>
 <div id="garland" aria-hidden="true"></div>
@@ -2575,31 +2577,53 @@ function ensureEvent(){
     ADMIN={id,secret};try{localStorage.setItem('nye.admin',id+'.'+secret)}catch(e){}
   })().finally(()=>creating=null);
 }
-let seen=new Set,first=true;
+let seen=new Set,first=true,news={},toastT=0;
+function announce(){
+  const list=Object.entries(news);
+  $('toast').textContent=list.map(([who,v])=>`🎉 ${who} a ajouté ${v.n} photo${v.n>1?'s':''} au diaporama !`).join('  ');
+  clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').textContent='';news={}},9000);
+}
+function celebrate(){confetti(220);popSound()}
 async function poll(){
-  let names;try{names=await rpc('nye_list')}catch(e){return}
+  let rows;try{rows=await rpc('nye_list_who')}catch(e){return}
   if($('show').classList.contains('hide'))return;
-  const live=new Set(names.map(pub));
+  const live=new Map(rows.map(r=>[pub(r.photo),r.who||'Un invité']));
   order=order.filter(u=>!u.startsWith(SB)||live.has(u));
-  const fresh=[...live].filter(u=>!seen.has(u));fresh.forEach(u=>seen.add(u));
-  const empty=!layers[cur].firstChild;
-  $('toast').textContent=!first&&fresh.length?`📸 ${fresh.length} nouvelle(s) photo(s) des invités !`:'';
+  const fresh=[...live.keys()].filter(u=>!seen.has(u));fresh.forEach(u=>seen.add(u));
   $('qrCount').textContent=live.size?live.size+' photo(s) reçue(s)':'';
-  if(first)order.push(...fresh);else order.splice(idx+1,0,...fresh);
+  const empty=!layers[cur].firstChild;
+  if(first)order.push(...fresh);
+  else{
+    order.splice(idx+1,0,...fresh);
+    const got={};for(const u of fresh){const w=live.get(u);got[w]=(got[w]||0)+1}
+    let party=false;
+    /* confettis au début d'un envoi, puis encore quand il est terminé */
+    for(const[w,n]of Object.entries(got)){if(!news[w]){news[w]={n:0};party=true}news[w].n+=n;news[w].open=true}
+    for(const[w,v]of Object.entries(news))if(!got[w]&&v.open){v.open=false;if(v.n>3)party=true}
+    if(party||fresh.length){announce()}
+    if(party)celebrate();
+  }
   first=false;if(empty&&order.length)slide(1);
 }
 
 /* Page des invités */
 const guestEvent=hp.get('e');
+try{$('gname').value=localStorage.getItem('nye.name')||''}catch(e){}
+$('gname').onchange=()=>{try{localStorage.setItem('nye.name',$('gname').value.trim())}catch(e){}};
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let failed=[];
+function form(blob){
+  const f=new FormData;f.append('cacheControl','3600');
+  f.append('metadata',JSON.stringify({who:$('gname').value.trim().slice(0,20)}));
+  f.append('',blob,'photo.jpg');return f;
+}
 async function sendOne(job){
   let why;
   for(let t=0;t<3;t++){
     try{
       job.name=job.name||`${guestEvent}/0_${await digest(job.f)}.jpg`;
       job.body=job.body||await shrink(job.f);
-      const r=await fetch(SB+'/storage/v1/object/nye-photos/'+job.name,{method:'POST',headers:{...HEAD,'Content-Type':'image/jpeg'},body:job.body});
+      const r=await fetch(SB+'/storage/v1/object/nye-photos/'+job.name,{method:'POST',headers:HEAD,body:form(job.body)});
       if(r.ok)return null;
       const txt=(await r.text()).slice(0,120);
       if(/Duplicate|already exists/i.test(txt))return 'dup';
@@ -2610,7 +2634,7 @@ async function sendOne(job){
   return why;
 }
 async function sendAll(jobs){
-  $('gfiles').disabled=true;$('gretry').classList.add('hide');
+  $('gfiles').disabled=true;confetti(80);$('gretry').classList.add('hide');
   let ok=0,dup=0,why='',lock=null;failed=[];
   try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
   for(const job of jobs){
@@ -2621,7 +2645,7 @@ async function sendAll(jobs){
   }
   lock?.release().catch(()=>{});
   $('gstatus').textContent=`${ok} photo(s) envoyée(s) sur ${jobs.length}.`+(dup?` ${dup} déjà là (pas de doublon).`:'')+(failed.length?` Non envoyées : ${failed.length} (${why}).`:' Merci ! 🎉');
-  $('gretry').classList.toggle('hide',!failed.length);if(ok&&!failed.length)confetti(120);$('gfiles').disabled=false;
+  $('gretry').classList.toggle('hide',!failed.length);if(ok&&!failed.length)confetti(260);$('gfiles').disabled=false;
 }
 $('gfiles').onchange=e=>{const jobs=[...e.target.files].map(f=>({f}));if(jobs.length)sendAll(jobs).then(()=>{if(!failed.length)e.target.value=''})};
 $('gretry').onclick=()=>sendAll(failed);
@@ -2651,8 +2675,8 @@ function launch(rehearsal){
   try{ac=ac||new AudioContext;ac.resume()}catch(e){}
   const m=$('music').files[0];if(m){audio=new Audio(URL.createObjectURL(m));audio.loop=true;audio.play().catch(()=>{})}
   full();navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{});
-  seen=new Set;first=true;$('toast').textContent=$('qrCount').textContent='';$('qrShow').classList.toggle('hide',!ADMIN);
-  const begin=()=>{if($('show').classList.contains('hide'))return;$('qrShow').classList.remove('hide');drawQr($('qrShow').firstChild);poll();clearInterval(poller);poller=setInterval(poll,8000)};
+  seen=new Set;first=true;news={};$('toast').textContent=$('qrCount').textContent='';$('show').append($('deco'));$('qrShow').classList.toggle('hide',!ADMIN);
+  const begin=()=>{if($('show').classList.contains('hide'))return;$('qrShow').classList.remove('hide');drawQr($('qrShow').firstChild);poll();clearInterval(poller);poller=setInterval(poll,4000)};
   ensureEvent().then(begin).catch(()=>{});
   slide(1);clock();tick=setInterval(clock,200);wake();
 }
@@ -2667,7 +2691,7 @@ function clock(){
 }
 function stop(){
   clearTimeout(slideT);clearInterval(tick);clearInterval(poller);stopFx();audio?.pause();audio=null;ac?.suspend();lock?.release().catch(()=>{});
-  $('show').classList.add('hide');layers.forEach(l=>{l.replaceChildren();l.classList.remove('on')});
+  $('show').classList.add('hide');document.body.append($('deco'));clearTimeout(toastT);bits=bits.filter(p=>!p.burst);layers.forEach(l=>{l.replaceChildren();l.classList.remove('on')});
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
 }
 function full(){$('show').requestFullscreen?.().catch(()=>{})}
@@ -2690,6 +2714,18 @@ function boom(){
   for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
   const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=buf;f.type='lowpass';f.frequency.value=300+Math.random()*900;g.gain.value=.5;
   s.connect(f).connect(g).connect(ac.destination);s.start();
+}
+
+function popSound(){
+  if(!ac)return;const t0=ac.currentTime;
+  const noise=(at,dur,freq,vol)=>{
+    const n=ac.sampleRate*dur|0,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+    const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=.6;g.gain.value=vol;
+    s.connect(f).connect(g).connect(ac.destination);s.start(t0+at);
+  };
+  noise(0,.35,900,1.4);noise(.12,.3,1300,1.1);
+  for(let i=0;i<14;i++)noise(.2+Math.random()*.7,.06,3000+Math.random()*4000,.5);
 }
 
 /* Feu d'artifice */
@@ -2752,11 +2788,23 @@ const dc=$('deco'),dx=dc.getContext('2d');let bits=[];
 function size(){dc.width=innerWidth;dc.height=innerHeight}size();addEventListener('resize',size);
 const bit=(y,burst)=>({x:Math.random()*innerWidth,y,v:burst?120+Math.random()*180:14+Math.random()*30,r:1+Math.random()*(burst?4:2),c:colors[Math.random()*(burst?4:1)|0],w:Math.random()*6,burst});
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)for(let i=0;i<45;i++)bits.push(bit(Math.random()*innerHeight));
-function confetti(n){for(let i=0;i<n;i++)bits.push(bit(-Math.random()*innerHeight*.6,true))}
+function confetti(n){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const H=innerHeight;
+  for(let i=0;i<n;i++){
+    const left=i%2,up=Math.sqrt(2*900*H*(.35+Math.random()*.6));
+    bits.push({burst:true,x:left?0:innerWidth,y:H,vx:(left?1:-1)*Math.random()*innerWidth*.9,v:-up,r:4+Math.random()*5,c:colors[Math.random()*4|0],w:Math.random()*6});
+  }
+}
 let before=performance.now();
 requestAnimationFrame(function fall(t){
   const d=Math.min((t-before)/1000,.05);before=t;dx.clearRect(0,0,dc.width,dc.height);
   bits=bits.filter(p=>{
+    if(p.burst){
+      p.v+=900*d;if(p.v>170)p.v=170;p.vx*=Math.exp(-1.3*d);p.x+=(p.vx+Math.sin(t/200+p.w)*40)*d;p.y+=p.v*d;
+      if(p.y>dc.height+20)return false;
+      dx.save();dx.translate(p.x,p.y);dx.rotate(t/220+p.w);dx.globalAlpha=1;dx.fillStyle=p.c;dx.fillRect(-p.r,-p.r/2,p.r*2,p.r*Math.abs(Math.sin(t/150+p.w))+1);dx.restore();return true;
+    }
     p.y+=p.v*d;p.x+=Math.sin(t/900+p.w)*14*d;
     if(p.y>dc.height+8){if(p.burst)return false;p.y=-8}
     dx.globalAlpha=p.burst?1:.5;dx.fillStyle=p.c;dx.beginPath();dx.arc(p.x,p.y,p.r,0,7);dx.fill();return true;
