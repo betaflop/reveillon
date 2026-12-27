@@ -5,13 +5,13 @@
 <title>Mon Réveillon Souvenirs</title>
 <meta name="claude:search" content="Diaporama de photos avec comptes et albums. On crée un compte, on ajoute des photos dans un album et on les fait défiler avec un compte à rebours jusqu'au Nouvel An, puis un feu d'artifice à minuit. Décor de nuit bleu et or.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
 <style>
 html{background:#0c1128;min-height:100%}
 :root{--bg:#0b1026;--card:#161d3d;--line:#2c3562;--txt:#f4f1e8;--mut:#a3a9c9;--or:#f2c66d}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1d2757,var(--bg) 70%) fixed;color:var(--txt);font:16px/1.5 system-ui,sans-serif}
-h1,h2,.serif{font-family:Fraunces,Georgia,serif;margin:0}
+h1,h2,.serif{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0}
 button,input,select{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);padding:10px 14px;background:#0f1533}
 button{cursor:pointer}button:hover{border-color:var(--or)}
 .gold{background:var(--or);color:#1b1500;border-color:var(--or);font-weight:700}
@@ -30,21 +30,18 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
 #auth{max-width:380px;margin:auto}#auth input,#auth button{width:100%;margin-top:10px}
 .msg{color:#ffb4a8;min-height:1.5em;margin:8px 0 0}.small{font-size:14px;color:var(--mut)}
 </style>
-<main id="home">
-  <h1>Mon Réveillon Souvenirs</h1>
-  <p class="sub">Toute l'année en photos, jusqu'à minuit</p>
-
+<main>
+  <header><h1>Mon Réveillon Souvenirs</h1><p class="sub">Revivez l’année photo par photo, jusqu’à minuit.</p></header>
+  <div id="hero"><p class="sub">Nouvel An dans</p><div id="homeTime"></div><div id="year12" role="img" aria-label="Mois écoulés de l’année"></div></div>
   <form id="auth" class="card">
-    <h2>Connexion</h2>
-    <input id="user" placeholder="Pseudo" autocomplete="username" required>
-    <input id="pass" type="password" placeholder="Mot de passe (4 caractères min.)" autocomplete="current-password" required minlength="4">
+    <h2>Ton espace</h2>
+    <input id="user" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+    <input id="pass" type="password" placeholder="Mot de passe (8 caractères min.)" autocomplete="current-password" required minlength="8">
     <button class="gold" value="login">Se connecter</button>
     <button value="signup">Créer mon compte</button>
-    <p class="msg" id="authMsg"></p>
-    <p class="small">Le compte et les photos restent sur cet appareil, dans ce navigateur. Rien n'est envoyé sur internet.</p>
+    <p class="msg" id="authMsg" role="status"></p>
+    <p class="small">Tes albums sont enregistrés en ligne, dans un espace privé, et te suivent sur tous tes appareils.</p>
   </form>
-
-  <div id="home" class="card" style="text-align:center"><div class="small">✨ Nouvel An dans ✨</div><div id="homeTime"></div></div>
 
   <section id="guest" class="card hide" style="max-width:420px;margin:auto;text-align:center">
     <h2>Ajoute tes photos à la soirée</h2>
@@ -61,7 +58,7 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
     <div class="card">
       <h2>Mes albums</h2>
       <form id="newAlbum" class="row" style="margin:12px 0"><input id="albumName" placeholder="Nom (ex. Notre année 2026)" required style="flex:1;min-width:180px"><button class="gold">Créer l'album</button></form>
-      <div id="albums" class="row"></div>
+      <div id="albums"></div><p><button type="button" id="import">Importer les albums de cet appareil</button></p><p id="importMsg" class="small" role="status"></p>
     </div>
   </section>
 
@@ -103,12 +100,12 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
 @keyframes zoom{from{transform:scale(1)}to{transform:scale(1.08)}}
 #count{position:absolute;left:50%;bottom:3vh;transform:translateX(-50%);background:#0009;border:1px solid #ffffff30;border-radius:18px;padding:8px 26px;text-align:center;white-space:nowrap}
 #count small{display:block;color:#ddd;font-size:clamp(12px,1.6vw,18px)}
-#time{font:700 clamp(30px,5.5vw,76px)/1.15 Fraunces,Georgia,serif;color:var(--or);font-variant-numeric:tabular-nums}
-#big{position:absolute;inset:0;display:grid;place-items:center;font:700 45vmin Fraunces,Georgia,serif;color:var(--or);text-shadow:0 0 60px #000;pointer-events:none}
+#time{font:700 clamp(30px,5.5vw,76px)/1.15 "Bricolage Grotesque",system-ui,sans-serif;color:var(--or);font-variant-numeric:tabular-nums}
+#big{position:absolute;inset:0;display:grid;place-items:center;font:700 45vmin "Bricolage Grotesque",system-ui,sans-serif;color:var(--or);text-shadow:0 0 60px #000;pointer-events:none}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #wish{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;pointer-events:none;text-shadow:0 0 30px #f2a93b,0 4px 20px #000}
-#wish b{font:700 clamp(44px,11vw,170px)/1.1 Fraunces,Georgia,serif;color:#fff3d1}
-#wish span{font:700 clamp(60px,18vw,260px)/1 Fraunces,Georgia,serif;color:var(--or)}
+#wish b{font:700 clamp(44px,11vw,170px)/1.1 "Bricolage Grotesque",system-ui,sans-serif;color:#fff3d1}
+#wish span{font:700 clamp(60px,18vw,260px)/1 "Bricolage Grotesque",system-ui,sans-serif;color:var(--or)}
 #ctrl{position:absolute;top:12px;right:12px;display:flex;gap:8px;transition:opacity .5s}
 #ctrl button{background:#0009}
 #show.idle #ctrl{opacity:0}#show.idle{cursor:none}
@@ -118,7 +115,7 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
 #garland i{width:11px;height:17px;border-radius:50%;margin-top:3px;background:var(--c);box-shadow:0 0 14px 3px var(--c);animation:tw 1.8s ease-in-out infinite;animation-delay:var(--d)}
 @keyframes tw{50%{opacity:.35;box-shadow:0 0 4px var(--c)}}
 #deco{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
-#homeTime{font:700 clamp(28px,7vw,52px)/1.2 Fraunces,Georgia,serif;color:var(--or);font-variant-numeric:tabular-nums}
+#homeTime{font:700 clamp(28px,7vw,52px)/1.2 "Bricolage Grotesque",system-ui,sans-serif;color:var(--or);font-variant-numeric:tabular-nums}
 .card{box-shadow:0 10px 40px #0006,inset 0 1px 0 #ffffff14}
 h1{text-shadow:0 0 30px #f2a93b80}
 #frame{position:absolute;inset:8px;border:2px solid #f2c66d80;border-radius:16px;box-shadow:0 0 30px #f2a93b40 inset;pointer-events:none}
@@ -141,6 +138,26 @@ h1{text-shadow:0 0 30px #f2a93b80}
   <div id="ctrl"><button id="prev" aria-label="Photo précédente">⏮</button><button id="pause" aria-label="Pause">⏸</button><button id="next" aria-label="Photo suivante">⏭</button><button id="full">Plein écran</button><button id="quit">✕ Quitter</button></div>
 </div>
 
+<style>
+:root{--bg:#1a1030;--card:#261a45;--line:#47356f;--txt:#fbf6ff;--mut:#bfb2da;--or:#ffd27a;--co:#ff7a6b}
+html{background:var(--bg)}body{background:var(--bg);font-family:"Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:980px}header{text-align:left}h1{text-align:left;color:var(--txt);text-shadow:none;font-weight:800;font-size:clamp(30px,6vw,52px);line-height:1.05}
+.sub{text-align:left;margin:8px 0}
+#hero{margin:20px 0 32px}#homeTime{font-size:clamp(34px,9vw,92px);font-weight:800;letter-spacing:-.02em}
+#year12{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:14px}
+#year12 i{font-size:12px;line-height:1;font-style:normal;color:var(--mut);border-top:8px solid var(--line);padding-top:6px;text-align:center}
+#year12 i.past{border-color:var(--co)}#year12 i.now{border-color:var(--or)}
+main:has(#guest:not(.hide)) #hero{display:none}
+.card{box-shadow:none;border:0;border-radius:24px;padding:24px}#auth{margin:0;max-width:420px}
+button,input,select{border-radius:999px;min-height:44px}button:focus-visible,input:focus-visible,#drop:focus-within{outline:3px solid var(--or);outline-offset:2px}
+.gold{background:var(--co);border-color:var(--co);color:#2a0c14}
+#albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+#albums button{border-radius:18px;text-align:left;min-height:110px;font-weight:800;font-size:19px;display:flex;flex-direction:column;justify-content:flex-end}
+#albums span{font-weight:400;font-size:14px;color:var(--mut)}
+#grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.when{position:absolute;left:3vw;bottom:3vh;font:800 clamp(20px,3vw,44px) "Bricolage Grotesque",sans-serif;text-shadow:0 2px 12px #000}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -2443,52 +2460,83 @@ var qrcode = function() {
 </script>
 <script>
 const $=id=>document.getElementById(id);
-/* Stockage : IndexedDB, sinon mémoire */
-let idb=null;const mem={users:new Map,albums:new Map,photos:new Map};
-const req=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
-const ready=(async()=>{try{const o=indexedDB.open('reveillon',1);o.onupgradeneeded=()=>{for(const s in mem)o.result.createObjectStore(s,{keyPath:'id'})};idb=await req(o)}catch(e){$('authMsg').textContent="Stockage indisponible : les données seront perdues à la fermeture."}})();
-const st=(s,m)=>idb.transaction(s,m).objectStore(s);
-const put=async(s,v)=>idb?req(st(s,'readwrite').put(v)):mem[s].set(v.id,v);
-const get=async(s,k)=>idb?req(st(s).get(k)):mem[s].get(k);
-const all=async s=>idb?req(st(s).getAll()):[...mem[s].values()];
-const del=async(s,k)=>idb?req(st(s,'readwrite').delete(k)):mem[s].delete(k);
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-
-/* Comptes */
-let me=null,album=null,photos=[],urls=[];
-async function hash(pw,salt){
-  if(!crypto.subtle){let h=5381;for(const c of salt+pw)h=(h*33^c.charCodeAt(0))>>>0;return 'x'+h}
-  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
-  const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256);
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+/* Comptes et stockage (Supabase) */
+const uid=()=>crypto.randomUUID().replaceAll('-','');
+let me=null,album=null,photos=[],urls=[],sb=null,months=new Map;
+const cache=new Map;
+const must=({data,error})=>{if(error)throw error;return data};
+const table=s=>'nye_'+s;
+const all=async s=>must(await sb.from(table(s)).select('*').limit(1000));
+async function put(s,v){
+  if(s==='albums')return must(await sb.from('nye_albums').insert({id:v.id,name:v.name.slice(0,80)}));
+  const path=me.id+'/'+v.id+'.jpg';
+  must(await sb.storage.from('nye-albums').upload(path,v.blob,{contentType:'image/jpeg'}));
+  const r=await sb.from('nye_photos').insert({id:v.id,album:v.album,name:v.name,date:Math.round(v.date),sig:v.sig,path});
+  if(r.error){await sb.storage.from('nye-albums').remove([path]);throw r.error}
+  cache.set(v.id,v.blob);
 }
+async function del(s,id){
+  const q=sb.from('nye_photos').select('path').eq(s==='albums'?'album':'id',id),paths=must(await q).map(p=>p.path);
+  if(paths.length)must(await sb.storage.from('nye-albums').remove(paths));
+  must(await sb.from(table(s)).delete().eq('id',id));
+}
+async function enter(user){
+  me={id:user.id,name:user.email.split('@')[0]};
+  try{
+    const a=must(await sb.from('nye_account').select('*').maybeSingle());
+    if(a){ADMIN={id:a.event_id,secret:a.secret};localStorage.setItem('nye.admin',a.event_id+'.'+a.secret)}
+    else await saveEvent();
+  }catch(e){}
+  showAlbums();
+}
+async function saveEvent(){if(me&&ADMIN)await sb.from('nye_account').upsert({owner:me.id,event_id:ADMIN.id,secret:ADMIN.secret})}
 $('auth').onsubmit=async e=>{
-  e.preventDefault();await ready;
-  const name=$('user').value.trim(),id=name.toLowerCase(),pw=$('pass').value,signup=e.submitter&&e.submitter.value==='signup';
-  if(!id)return;
-  const u=await get('users',id);
-  if(signup){
-    if(u)return $('authMsg').textContent="Ce pseudo existe déjà.";
-    const salt=uid();await put('users',{id,name,salt,hash:await hash(pw,salt)});
-  }else if(!u||u.hash!==await hash(pw,u.salt))return $('authMsg').textContent="Pseudo ou mot de passe incorrect.";
-  me={id,name:u?u.name:name};$('pass').value='';$('authMsg').textContent='';showAlbums();
+  e.preventDefault();
+  if(!sb)return $('authMsg').textContent='Connexion impossible : vérifie internet puis recharge la page.';
+  const cred={email:$('user').value.trim(),password:$('pass').value},signup=e.submitter?.value==='signup';
+  $('authMsg').textContent='Un instant…';
+  const {data,error}=signup?await sb.auth.signUp(cred):await sb.auth.signInWithPassword(cred);
+  if(error)return $('authMsg').textContent=/confirm/i.test(error.message)?'Confirme d’abord ton adresse avec l’e-mail reçu.':signup?'Compte non créé : '+error.message:'E-mail ou mot de passe incorrect.';
+  if(!data.session)return $('authMsg').textContent='Vérifie ta boîte e-mail pour confirmer le compte, puis connecte-toi.';
+  $('pass').value='';$('authMsg').textContent='';enter(data.user);
 };
 function view(v){for(const x of['auth','albumsView','albumView','guest'])$(x).classList.toggle('hide',x!==v);
   $('invites').classList.add('hide')}
-$('logout').onclick=()=>{me=null;view('auth')};
+$('logout').onclick=async()=>{await sb.auth.signOut();me=ADMIN=null;cache.clear();try{localStorage.removeItem('nye.admin')}catch(e){}view('auth')};
+$('import').onclick=async()=>{
+  const b=$('import'),msg=$('importMsg');b.disabled=true;
+  try{
+    const req=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+    const o=indexedDB.open('reveillon',1);o.onupgradeneeded=()=>{for(const n of['users','albums','photos'])o.result.createObjectStore(n,{keyPath:'id'})};
+    const db=await req(o),read=n=>req(db.transaction(n).objectStore(n).getAll());
+    const al=await read('albums'),ph=await read('photos'),have=new Set((await all('photos')).map(p=>p.id)),known=new Set((await all('albums')).map(a=>a.id));
+    let n=0;
+    for(const a of al){
+      if(!known.has(a.id))await put('albums',a);
+      for(const p of ph.filter(p=>p.album===a.id&&!have.has(p.id))){msg.textContent='Envoi de la photo '+(++n)+'…';await put('photos',p)}
+    }
+    msg.textContent=al.length?n+' photo(s) importée(s).':'Aucun ancien album sur cet appareil.';
+    await showAlbums();
+  }catch(e){msg.textContent='Import interrompu. Réessaie : les photos déjà envoyées ne seront pas doublées.'}
+  b.disabled=false;
+};
 
 /* Albums */
 async function showAlbums(){
   view('albumsView');$('hello').textContent='Bonjour '+me.name+' !';
   const list=(await all('albums')).filter(a=>a.owner===me.id),ph=await all('photos');
-  $('albums').replaceChildren(...list.map(a=>{const b=document.createElement('button');b.textContent='📁 '+a.name+' ('+ph.filter(p=>p.album===a.id).length+')';b.onclick=()=>openAlbum(a);return b}));
+  $('albums').replaceChildren(...list.map(a=>{const b=document.createElement('button');b.textContent=a.name;const c=document.createElement('span');c.textContent=ph.filter(p=>p.album===a.id).length+' photo(s)';b.append(c);b.onclick=()=>openAlbum(a);return b}));
   if(!list.length)$('albums').textContent="Aucun album pour l'instant : crée le premier.";
 }
 $('newAlbum').onsubmit=async e=>{e.preventDefault();const a={id:uid(),owner:me.id,name:$('albumName').value.trim()};if(!a.name)return;await put('albums',a);$('albumName').value='';openAlbum(a)};
 async function openAlbum(a){album=a;view('albumView');$('title').textContent=a.name;$('status').textContent=$('startMsg').textContent='';armed=false;$('delAlbum').textContent="Supprimer l'album";await refresh()}
 async function refresh(){
-  photos=(await all('photos')).filter(p=>p.album===album.id).sort((a,b)=>a.date-b.date);
+  const id=album.id,rows=must(await sb.from('nye_photos').select('*').eq('album',id).order('date').limit(1000));
+  $('status').textContent=rows.length?'Chargement des photos…':'';
+  for(let i=0;i<rows.length;i+=6)await Promise.all(rows.slice(i,i+6).map(async p=>{if(!cache.has(p.id))cache.set(p.id,must(await sb.storage.from('nye-albums').download(p.path)));p.blob=cache.get(p.id)}));
+  if(album.id!==id)return;photos=rows;$('status').textContent='';
   urls.forEach(URL.revokeObjectURL);urls=photos.map(p=>URL.createObjectURL(p.blob));
+  months=new Map(photos.map((p,i)=>[urls[i],new Date(+p.date).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})]));
   $('grid').replaceChildren(...photos.map((p,i)=>{const d=document.createElement('div');d.className='th';const im=new Image;im.src=urls[i];im.loading='lazy';im.alt=p.name;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','Retirer');x.onclick=async()=>{await del('photos',p.id);refresh()};d.append(im,x);return d}));
 }
 $('back').onclick=showAlbums;
@@ -2570,6 +2618,7 @@ function ensureEvent(){
     const r=await fetch(SB+'/rest/v1/rpc/nye_create',{method:'POST',headers:{...HEAD,'Content-Type':'application/json'},body:JSON.stringify({ev:id,secret})});
     if(!r.ok)throw new Error(r.status);
     ADMIN={id,secret};try{localStorage.setItem('nye.admin',id+'.'+secret)}catch(e){}
+    await saveEvent();
   })().finally(()=>creating=null);
 }
 let seen=new Set,first=true,news={},toastT=0;
@@ -2655,7 +2704,7 @@ function slide(step){
   if(!order.length)return;
   idx=(idx+step+order.length)%order.length;cur^=1;
   const a=new Image,b=new Image;a.className='back';b.className='slide';a.alt=b.alt='';a.src=b.src=order[idx];
-  layers[cur].replaceChildren(a,b);layers[cur].classList.add('on');layers[cur^1].classList.remove('on');
+  const w=document.createElement('div');w.className='when';w.textContent=months.get(order[idx])||'';layers[cur].replaceChildren(a,b,w);layers[cur].classList.add('on');layers[cur^1].classList.remove('on');
   clearTimeout(slideT);if(!paused)slideT=setTimeout(()=>slide(1),$('speed').value*1000);
 }
 function launch(rehearsal){
@@ -2775,9 +2824,11 @@ addEventListener('resize',()=>{if(midnight){cv.width=innerWidth;cv.height=innerH
 /* Décorations */
 const colors=['#f2c66d','#ff6b8b','#6be3c0','#7fb2ff'];
 for(let i=0;i<Math.min(28,innerWidth/45|0);i++){const b=document.createElement('i');b.style.setProperty('--c',colors[i%4]);b.style.setProperty('--d',(i%5)*.35+'s');$('garland').append(b)}
+const nextYear=new Date(new Date().getFullYear()+1,0,1);
+for(let m=0;m<12;m++){const i=document.createElement('i'),n=new Date().getMonth();i.textContent='JFMAMJJASOND'[m];i.className=m<n?'past':m===n?'now':'';$('year12').append(i)}
 function homeClock(){
-  const s=Math.max(0,Math.floor((new Date(2027,0,1)-Date.now())/1000)),p=n=>String(n).padStart(2,'0');
-  $('homeTime').textContent=s?`${s/86400|0} j ${p((s/3600|0)%24)} h ${p((s/60|0)%60)} min ${p(s%60)} s`:'Bonne année 2027 ! 🎉';
+  const s=Math.max(0,Math.floor((nextYear-Date.now())/1000)),p=n=>String(n).padStart(2,'0');
+  $('homeTime').textContent=s?`${s/86400|0} j ${p((s/3600|0)%24)} h ${p((s/60|0)%60)} min ${p(s%60)} s`:'Bonne année ! 🎉';
 }
 homeClock();setInterval(homeClock,1000);
 const dc=$('deco'),dx=dc.getContext('2d');let bits=[];
@@ -2807,6 +2858,7 @@ requestAnimationFrame(function fall(t){
   });
   requestAnimationFrame(fall);
 });
+if(window.supabase){sb=supabase.createClient(SB,KEY);if(!guestEvent)sb.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)})}
 </script>
 </body>
 </html>
