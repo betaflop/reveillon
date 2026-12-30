@@ -156,6 +156,7 @@ button,input,select{border-radius:999px;min-height:44px}button:focus-visible,inp
 #albums span{font-weight:400;font-size:14px;color:var(--mut)}
 #grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .when{position:absolute;left:3vw;bottom:3vh;font:800 clamp(20px,3vw,44px) "Bricolage Grotesque",sans-serif;text-shadow:0 2px 12px #000}
+#show.rush .layer{transition:none}.shard{position:absolute;pointer-events:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -2495,7 +2496,7 @@ $('auth').onsubmit=async e=>{
   if(!sb)return $('authMsg').textContent='Connexion impossible : vérifie internet puis recharge la page.';
   const cred={email:$('user').value.trim(),password:$('pass').value},signup=e.submitter?.value==='signup';
   $('authMsg').textContent='Un instant…';
-  const {data,error}=signup?await sb.auth.signUp(cred):await sb.auth.signInWithPassword(cred);
+  const {data,error}=signup?await sb.auth.signUp({...cred,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword(cred);
   if(error)return $('authMsg').textContent=/confirm/i.test(error.message)?'Confirme d’abord ton adresse avec l’e-mail reçu.':signup?'Compte non créé : '+error.message:'E-mail ou mot de passe incorrect.';
   if(!data.session)return $('authMsg').textContent='Vérifie ta boîte e-mail pour confirmer le compte, puis connecte-toi.';
   $('pass').value='';$('authMsg').textContent='';enter(data.user);
@@ -2705,14 +2706,15 @@ function slide(step){
   idx=(idx+step+order.length)%order.length;cur^=1;
   const a=new Image,b=new Image;a.className='back';b.className='slide';a.alt=b.alt='';a.src=b.src=order[idx];
   const w=document.createElement('div');w.className='when';w.textContent=months.get(order[idx])||'';layers[cur].replaceChildren(a,b,w);layers[cur].classList.add('on');layers[cur^1].classList.remove('on');
-  clearTimeout(slideT);if(!paused)slideT=setTimeout(()=>slide(1),$('speed').value*1000);
+  clearTimeout(slideT);const left=(target-Date.now())/1000,fast=!midnight&&left<=20;
+  if(!paused)slideT=setTimeout(()=>slide(1),fast?Math.max(350,left*60):$('speed').value*1000);
 }
 function launch(rehearsal){
   if(!photos.length&&!ADMIN)return $('startMsg').textContent="Ajoute au moins une photo avant de lancer.";
   order=[...urls];
   if($('shuffle').checked)for(let i=order.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[order[i],order[j]]=[order[j],order[i]]}
   const now=new Date;
-  target=rehearsal?Date.now()+15000:new Date(now.getFullYear()+1,0,1).getTime();
+  target=rehearsal?Date.now()+30000:new Date(now.getFullYear()+1,0,1).getTime();
   $('year').textContent=new Date(target).getFullYear()+(rehearsal&&now.getMonth()===11?1:0);
   $('label').textContent=rehearsal?'Répétition : minuit dans':'Nouvel An dans';
   midnight=paused=false;idx=-1;$('pause').textContent='⏸';
@@ -2730,13 +2732,14 @@ function clock(){
   if(s<=0){if(!midnight)party();return}
   const d=s/86400|0,h=(s/3600|0)%24,mn=(s/60|0)%60,p=n=>String(n).padStart(2,'0');
   $('time').textContent=(d?d+' j ':'')+p(h)+' : '+p(mn)+' : '+p(s%60);
+  if(s<=20&&!$('show').classList.contains('rush')){$('show').classList.add('rush');paused=false;$('pause').textContent='⏸';slide(1)}
   const t=s<=10?String(s):'';
   if($('big').textContent!==t){$('big').textContent=t;if(t)beep(660,.15)}
   $('count').classList.toggle('hide',s<=10);
 }
 function stop(){
   clearTimeout(slideT);clearInterval(tick);clearInterval(poller);stopFx();audio?.pause();audio=null;ac?.suspend();lock?.release().catch(()=>{});
-  $('show').classList.add('hide');document.body.append($('deco'));clearTimeout(toastT);bits=bits.filter(p=>!p.burst);layers.forEach(l=>{l.replaceChildren();l.classList.remove('on')});
+  $('show').classList.add('hide');$('show').classList.remove('rush');$('show').querySelectorAll('.shard').forEach(e=>e.remove());document.body.append($('deco'));clearTimeout(toastT);bits=bits.filter(p=>!p.burst);layers.forEach(l=>{l.replaceChildren();l.classList.remove('on')});
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
 }
 function full(){$('show').requestFullscreen?.().catch(()=>{})}
@@ -2778,8 +2781,25 @@ const cv=$('fx'),cx=cv.getContext('2d');
 let rockets=[],sparks=[],raf=0,fxStart=0,nextShot=0,last=0;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 function party(){
-  midnight=true;$('show').classList.add('party');$('count').classList.add('hide');$('big').textContent='';$('wish').classList.remove('hide');
+  midnight=true;clearTimeout(slideT);explodePhotos();$('show').classList.remove('rush');$('show').classList.add('party');slideT=setTimeout(()=>slide(1),2500);$('count').classList.add('hide');$('big').textContent='';$('wish').classList.remove('hide');
   cv.width=innerWidth;cv.height=innerHeight;fxStart=last=performance.now();nextShot=0;raf=requestAnimationFrame(frame);
+}
+function explodePhotos(){
+  if(!order.length||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const W=innerWidth,H=innerHeight,D=Math.hypot(W,H);
+  const fly=(el,x,y,ms)=>{$('show').insertBefore(el,$('fx'));el.animate([{transform:'none',opacity:1},{transform:`translate(${x}px,${y}px) rotate(${rnd(-540,540)}deg) scale(${rnd(.4,1.6)})`,opacity:0}],{duration:ms,easing:'cubic-bezier(.1,.7,.3,1)',fill:'forwards'}).onfinish=()=>el.remove()};
+  /* la photo affichée éclate en morceaux */
+  for(let r=0;r<4;r++)for(let c=0;c<6;c++){
+    const el=document.createElement('div');el.className='shard';
+    el.style.cssText=`left:${c*W/6}px;top:${r*H/4}px;width:${W/6+1}px;height:${H/4+1}px;background:url("${order[idx]}") ${c*20}% ${r*100/3}%/600% 400%`;
+    fly(el,(c-2.5)*W/4+rnd(-90,90),(r-1.5)*H/3+rnd(-90,90),rnd(1400,2200));
+  }
+  /* les autres photos jaillissent du centre */
+  for(let i=0;i<Math.min(30,order.length*3);i++){
+    const el=new Image;el.src=order[i%order.length];el.alt='';el.className='shard';
+    el.style.cssText='left:calc(50% - 70px);top:calc(50% - 50px);width:140px;height:100px;object-fit:cover;border:4px solid #fff';
+    const a=rnd(0,6.283),d=rnd(D*.25,D*.65);fly(el,Math.cos(a)*d,Math.sin(a)*d,rnd(1600,3000));
+  }
 }
 function shoot(){
   const H=cv.height,g=H*.55,peak=rnd(H*.45,H*.88);
