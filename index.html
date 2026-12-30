@@ -158,7 +158,7 @@ button,input,select{border-radius:999px;min-height:44px}button:focus-visible,inp
 #show.rush .layer{transition:none}.shard{position:absolute;pointer-events:none}.mini{width:17%;aspect-ratio:4/3;object-fit:cover;border:4px solid #fff;box-shadow:0 6px 20px #0008}#big,#count,#wish,#ctrl{z-index:3}
 </style>
 <style>
-main{max-width:640px}#year12,#garland,#deco,#frame{display:none}
+main{max-width:640px}#year12{display:none}
 h1{font-size:clamp(26px,6vw,36px)}.card{background:var(--card);margin:14px 0}
 .wide{display:block;width:100%;box-sizing:border-box}#start{font-size:20px;min-height:58px}
 #drop{border-radius:20px;padding:18px}summary{cursor:pointer;min-height:32px}
@@ -169,6 +169,41 @@ section:not(.hide),#auth:not(.hide),#grid:not(.hide){animation:in .35s ease-out}
 button{transition:transform .15s,opacity .15s}button:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>
+body{background:transparent!important}html{background:#120a28}
+#fete{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(circle at 50% 0,#3b1c6b,#120a28 70%)}
+#fete .aurora{position:absolute;width:80vmax;height:80vmax;border-radius:50%;opacity:.45;animation:drift 16s ease-in-out infinite alternate;background:radial-gradient(circle,var(--c),transparent 65%)}
+@keyframes drift{to{transform:translate(30vw,25vh) scale(1.3)}}
+#fete i{position:absolute;top:-4vh;left:var(--x);width:8px;height:14px;background:var(--c);animation:fall var(--t) linear var(--d) infinite}
+#fete i:nth-of-type(3n){width:7px;height:7px;border-radius:50%;box-shadow:0 0 12px 3px var(--c)}
+@keyframes fall{to{transform:translate3d(8vw,112vh,0) rotate3d(1,1,1,900deg)}}
+#fete b{position:absolute;bottom:-10vh;left:var(--x);font-size:28px;font-weight:400;animation:rise var(--t) ease-in var(--d) infinite;opacity:0}
+@keyframes rise{10%,70%{opacity:.8}to{transform:translate3d(-5vw,-115vh,0) rotate(30deg);opacity:0}}
+header{text-align:center}h1,.sub,#hero{text-align:center!important}
+h1{background:linear-gradient(90deg,#ffd27a,#ff7a6b,#d58bff,#7ee8ff,#ffd27a) 0/300%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:shine 6s linear infinite;font-size:clamp(34px,8vw,58px)!important}
+@keyframes shine{to{background-position:300% 0}}
+#homeTime{color:#fff!important;text-shadow:0 0 12px #ffd27a,0 0 40px #ff7a6b;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.card{background:linear-gradient(#2a1a50ee,#1d1240ee) padding-box,conic-gradient(from var(--a),#ffd27a,#ff7a6b,#b36bff,#5fdcff,#ffd27a) border-box!important;border:2px solid transparent!important;animation:spin 6s linear infinite;box-shadow:0 18px 50px #0008,0 0 36px #b36bff40!important}
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes spin{to{--a:360deg}}
+.gold{position:relative;overflow:hidden;background:linear-gradient(100deg,#ffd27a,#ff7a6b,#ff5fa8)!important;border:0!important;font-weight:800;box-shadow:0 0 24px #ff7a6b90}
+.gold::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:sweep 2.6s ease-in-out infinite}
+@keyframes sweep{60%,to{left:130%}}
+button:hover{transform:translateY(-2px) scale(1.02)}
+#drop{animation:breathe 3s ease-in-out infinite}@keyframes breathe{50%{border-color:#ff7a6b;box-shadow:0 0 24px #ff7a6b60}}
+#albums button,.th{animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}@keyframes pop{from{transform:scale(.6);opacity:0}}
+#frame{border:3px solid #ffd27a;animation:glow 3s linear infinite}
+@keyframes glow{33%{border-color:#ff5fa8;box-shadow:0 0 50px #ff5fa880 inset}66%{border-color:#5fdcff;box-shadow:0 0 50px #5fdcff80 inset}}
+.when{animation:pop .6s both}
+</style>
+<div id="fete" aria-hidden="true"><div class="aurora" style="--c:#ff4f9a;left:-30vmax;top:-20vmax"></div><div class="aurora" style="--c:#3fc8ff;right:-40vmax;bottom:-30vmax"></div></div>
+<script>
+{const f=document.getElementById('fete'),c=['#ffd27a','#ff7a6b','#ff5fa8','#b36bff','#5fdcff','#fff'],r=Math.random;
+const add=(tag,t,txt)=>{const e=document.createElement(tag);e.style.cssText=`--x:${r()*100}%;--c:${c[r()*6|0]};--t:${t}s;--d:-${r()*t}s`;if(txt)e.textContent=txt;f.append(e)};
+for(let i=0;i<45;i++)add('i',7+r()*9);
+for(const x of['🎈','🥂','✨','🎉','🍾','⭐','🎈','🎊','✨','🎈'])add('b',11+r()*10,x)}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 //---------------------------------------------------------------------
