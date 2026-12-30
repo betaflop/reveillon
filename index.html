@@ -70,24 +70,23 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
   .th button{position:absolute;top:4px;right:4px;padding:0 8px;background:#000a}
   </style>
   <section id="albumView" class="hide">
+    <div class="row top"><button id="back">← Albums</button><h2 id="title" style="flex:1"></h2></div>
     <div class="card">
-      <div class="row"><button id="back">← Albums</button><h2 id="title" style="flex:1"></h2><button id="delAlbum">Supprimer l'album</button></div>
-      <label id="drop"><b>+ Ajouter des photos</b><br><span class="small">Choisis-en autant que tu veux, ou glisse-les ici</span><input id="files" type="file" accept="image/*" multiple class="hide"></label>
-      <p id="status" class="small"></p>
-      <div id="grid"></div>
+      <button class="gold wide" id="start">▶ Lancer le diaporama</button>
+      <label id="drop"><b>+ Ajouter des photos</b><input id="files" type="file" accept="image/*" multiple class="hide"></label>
+      <p id="status" class="small" role="status"></p><p id="startMsg" class="msg"></p>
+      <button type="button" class="wide" id="seeAll" aria-expanded="false">Voir toutes les photos</button>
+      <div id="grid" class="hide"></div>
     </div>
-    <div class="card">
-      <h2>Lancement</h2>
-      <p><button type="button" id="manage">Voir ou retirer les photos des invités</button></p>
-      <div id="invites" class="hide"><p id="guestInfo" class="small"></p><button type="button" id="reload">Actualiser</button>
-        <div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div></div>
-      <p class="row"><label>Durée par photo
-        <select id="speed"><option value="4">4 secondes</option><option value="6" selected>6 secondes</option><option value="9">9 secondes</option><option value="15">15 secondes</option></select></label>
-        <label><input type="checkbox" id="shuffle"> Ordre mélangé</label></p>
+    <details class="card"><summary>Réglages</summary>
+      <p><button type="button" id="rehearse">Répétition : minuit dans 30 s</button></p>
+      <p><label>Durée par photo <select id="speed"><option value="4">4 secondes</option><option value="6" selected>6 secondes</option><option value="9">9 secondes</option><option value="15">15 secondes</option></select></label></p>
+      <p><label><input type="checkbox" id="shuffle"> Ordre mélangé</label></p>
       <p><label>Musique (facultatif)<br><input type="file" id="music" accept="audio/*" style="max-width:100%"></label></p>
-      <div class="row"><button class="gold" id="start">▶ Lancer l'album</button><button id="rehearse">Répétition : minuit dans 15 s</button></div>
-      <p id="startMsg" class="msg"></p>
-    </div>
+      <p><button type="button" id="manage">Photos des invités</button></p>
+      <div id="invites" class="hide"><p id="guestInfo" class="small"></p><button type="button" id="reload">Actualiser</button><div id="ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div></div>
+      <p><button id="delAlbum">Supprimer l'album</button></p>
+    </details>
   </section>
 </main>
 
@@ -157,6 +156,18 @@ button,input,select{border-radius:999px;min-height:44px}button:focus-visible,inp
 #grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .when{position:absolute;left:3vw;bottom:3vh;font:800 clamp(20px,3vw,44px) "Bricolage Grotesque",sans-serif;text-shadow:0 2px 12px #000}
 #show.rush .layer{transition:none}.shard{position:absolute;pointer-events:none}.mini{width:17%;aspect-ratio:4/3;object-fit:cover;border:4px solid #fff;box-shadow:0 6px 20px #0008}#big,#count,#wish,#ctrl{z-index:3}
+</style>
+<style>
+main{max-width:640px}#year12,#garland,#deco,#frame{display:none}
+h1{font-size:clamp(26px,6vw,36px)}.card{background:var(--card);margin:14px 0}
+.wide{display:block;width:100%;box-sizing:border-box}#start{font-size:20px;min-height:58px}
+#drop{border-radius:20px;padding:18px}summary{cursor:pointer;min-height:32px}
+.back{display:none}.layer{transition:opacity .9s ease;will-change:opacity}.slide{will-change:transform}
+.mini,.shard{box-shadow:none;will-change:transform,opacity}
+section:not(.hide),#auth:not(.hide),#grid:not(.hide){animation:in .35s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+button{transition:transform .15s,opacity .15s}button:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -2530,7 +2541,9 @@ async function showAlbums(){
   if(!list.length)$('albums').textContent="Aucun album pour l'instant : crée le premier.";
 }
 $('newAlbum').onsubmit=async e=>{e.preventDefault();const a={id:uid(),owner:me.id,name:$('albumName').value.trim()};if(!a.name)return;await put('albums',a);$('albumName').value='';openAlbum(a)};
-async function openAlbum(a){album=a;view('albumView');$('title').textContent=a.name;$('status').textContent=$('startMsg').textContent='';armed=false;$('delAlbum').textContent="Supprimer l'album";await refresh()}
+async function openAlbum(a){album=a;view('albumView');$('title').textContent=a.name;$('status').textContent=$('startMsg').textContent='';armed=false;$('grid').classList.add('hide');$('grid').replaceChildren();$('seeAll').dataset.n=0;label();$('delAlbum').textContent="Supprimer l'album";await refresh()}
+function label(){const open=!$('grid').classList.contains('hide');$('seeAll').setAttribute('aria-expanded',open);$('seeAll').textContent=open?'Masquer les photos':'Voir toutes les photos ('+($('seeAll').dataset.n||0)+')'}
+$('seeAll').onclick=()=>{$('grid').classList.toggle('hide');label()};
 async function refresh(){
   const id=album.id,rows=must(await sb.from('nye_photos').select('*').eq('album',id).order('date').limit(1000));
   $('status').textContent=rows.length?'Chargement des photos…':'';
@@ -2538,6 +2551,7 @@ async function refresh(){
   if(album.id!==id)return;photos=rows;$('status').textContent='';
   urls.forEach(URL.revokeObjectURL);urls=photos.map(p=>URL.createObjectURL(p.blob));
   months=new Map(photos.map((p,i)=>[urls[i],new Date(+p.date).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})]));
+  $('seeAll').dataset.n=photos.length;label();
   $('grid').replaceChildren(...photos.map((p,i)=>{const d=document.createElement('div');d.className='th';const im=new Image;im.src=urls[i];im.loading='lazy';im.alt=p.name;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','Retirer');x.onclick=async()=>{await del('photos',p.id);refresh()};d.append(im,x);return d}));
 }
 $('back').onclick=showAlbums;
@@ -2810,6 +2824,7 @@ function pile(){
   el.style.left=rnd(-3,83)+'%';el.style.top=rnd(-3,80)+'%';
   const r=rnd(-25,25);el.style.transform=`rotate(${r}deg)`;
   $('show').insertBefore(el,$('fx'));
+  const m=$('show').querySelectorAll('.mini');if(m.length>50)m[0].remove();
   el.animate([{transform:`rotate(${r*4}deg) scale(2)`,opacity:0},{transform:`rotate(${r}deg) scale(1)`,opacity:1}],{duration:300,easing:'ease-out'});
   pileT=setTimeout(pile,Math.max(70,(left/20)**2*900));
 }
