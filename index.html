@@ -156,7 +156,7 @@ button,input,select{border-radius:999px;min-height:44px}button:focus-visible,inp
 #albums span{font-weight:400;font-size:14px;color:var(--mut)}
 #grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .when{position:absolute;left:3vw;bottom:3vh;font:800 clamp(20px,3vw,44px) "Bricolage Grotesque",sans-serif;text-shadow:0 2px 12px #000}
-#show.rush .layer{transition:none}.shard{position:absolute;pointer-events:none}
+#show.rush .layer{transition:none}.shard{position:absolute;pointer-events:none}.mini{width:17%;aspect-ratio:4/3;object-fit:cover;border:4px solid #fff;box-shadow:0 6px 20px #0008}#big,#count,#wish,#ctrl{z-index:3}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -2700,14 +2700,14 @@ addEventListener('hashchange',()=>location.reload());
 
 /* Diaporama et décompte */
 const layers=document.querySelectorAll('.layer');
-let order=[],idx=0,cur=0,slideT=0,tick=0,target=0,paused=false,midnight=false,audio=null,ac=null,lock=null,idleT=0;
+let pileT=0,order=[],idx=0,cur=0,slideT=0,tick=0,target=0,paused=false,midnight=false,audio=null,ac=null,lock=null,idleT=0;
 function slide(step){
   if(!order.length)return;
   idx=(idx+step+order.length)%order.length;cur^=1;
   const a=new Image,b=new Image;a.className='back';b.className='slide';a.alt=b.alt='';a.src=b.src=order[idx];
   const w=document.createElement('div');w.className='when';w.textContent=months.get(order[idx])||'';layers[cur].replaceChildren(a,b,w);layers[cur].classList.add('on');layers[cur^1].classList.remove('on');
   clearTimeout(slideT);const left=(target-Date.now())/1000,fast=!midnight&&left<=20;
-  if(!paused)slideT=setTimeout(()=>slide(1),fast?Math.max(350,left*60):$('speed').value*1000);
+  if(!paused)slideT=setTimeout(()=>slide(1),fast?Math.max(340,(left/20)**2*1500):$('speed').value*1000);
 }
 function launch(rehearsal){
   if(!photos.length&&!ADMIN)return $('startMsg').textContent="Ajoute au moins une photo avant de lancer.";
@@ -2732,13 +2732,13 @@ function clock(){
   if(s<=0){if(!midnight)party();return}
   const d=s/86400|0,h=(s/3600|0)%24,mn=(s/60|0)%60,p=n=>String(n).padStart(2,'0');
   $('time').textContent=(d?d+' j ':'')+p(h)+' : '+p(mn)+' : '+p(s%60);
-  if(s<=20&&!$('show').classList.contains('rush')){$('show').classList.add('rush');paused=false;$('pause').textContent='⏸';slide(1)}
+  if(s<=20&&!$('show').classList.contains('rush')){$('show').classList.add('rush');paused=false;$('pause').textContent='⏸';slide(1);pile()}
   const t=s<=10?String(s):'';
   if($('big').textContent!==t){$('big').textContent=t;if(t)beep(660,.15)}
   $('count').classList.toggle('hide',s<=10);
 }
 function stop(){
-  clearTimeout(slideT);clearInterval(tick);clearInterval(poller);stopFx();audio?.pause();audio=null;ac?.suspend();lock?.release().catch(()=>{});
+  clearTimeout(slideT);clearTimeout(pileT);clearInterval(tick);clearInterval(poller);stopFx();audio?.pause();audio=null;ac?.suspend();lock?.release().catch(()=>{});
   $('show').classList.add('hide');$('show').classList.remove('rush');$('show').querySelectorAll('.shard').forEach(e=>e.remove());document.body.append($('deco'));clearTimeout(toastT);bits=bits.filter(p=>!p.burst);layers.forEach(l=>{l.replaceChildren();l.classList.remove('on')});
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
 }
@@ -2781,7 +2781,7 @@ const cv=$('fx'),cx=cv.getContext('2d');
 let rockets=[],sparks=[],raf=0,fxStart=0,nextShot=0,last=0;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 function party(){
-  midnight=true;clearTimeout(slideT);explodePhotos();$('show').classList.remove('rush');$('show').classList.add('party');slideT=setTimeout(()=>slide(1),2500);$('count').classList.add('hide');$('big').textContent='';$('wish').classList.remove('hide');
+  midnight=true;clearTimeout(slideT);clearTimeout(pileT);$('show').querySelectorAll('.mini').forEach(el=>{el.animate([{translate:'0 0',opacity:1},{translate:`${(el.offsetLeft+el.offsetWidth/2-innerWidth/2)*3}px ${(el.offsetTop+el.offsetHeight/2-innerHeight/2)*3}px`,opacity:0}],{duration:1100,easing:'ease-out',fill:'forwards'}).onfinish=()=>el.remove()});explodePhotos();$('show').classList.remove('rush');$('show').classList.add('party');slideT=setTimeout(()=>slide(1),2500);$('count').classList.add('hide');$('big').textContent='';$('wish').classList.remove('hide');
   cv.width=innerWidth;cv.height=innerHeight;fxStart=last=performance.now();nextShot=0;raf=requestAnimationFrame(frame);
 }
 function explodePhotos(){
@@ -2800,6 +2800,18 @@ function explodePhotos(){
     el.style.cssText='left:calc(50% - 70px);top:calc(50% - 50px);width:140px;height:100px;object-fit:cover;border:4px solid #fff';
     const a=rnd(0,6.283),d=rnd(D*.25,D*.65);fly(el,Math.cos(a)*d,Math.sin(a)*d,rnd(1600,3000));
   }
+}
+/* pluie de petites photos, de plus en plus rapide */
+function pile(){
+  clearTimeout(pileT);
+  const left=(target-Date.now())/1000;
+  if(midnight||left<=0||left>20||$('show').classList.contains('hide')||!order.length||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const el=new Image;el.src=order[Math.random()*order.length|0];el.alt='';el.className='shard mini';
+  el.style.left=rnd(-3,83)+'%';el.style.top=rnd(-3,80)+'%';
+  const r=rnd(-25,25);el.style.transform=`rotate(${r}deg)`;
+  $('show').insertBefore(el,$('fx'));
+  el.animate([{transform:`rotate(${r*4}deg) scale(2)`,opacity:0},{transform:`rotate(${r}deg) scale(1)`,opacity:1}],{duration:300,easing:'ease-out'});
+  pileT=setTimeout(pile,Math.max(70,(left/20)**2*900));
 }
 function shoot(){
   const H=cv.height,g=H*.55,peak=rnd(H*.45,H*.88);
