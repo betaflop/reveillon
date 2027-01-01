@@ -58,7 +58,7 @@ h1{font-size:clamp(28px,6vw,46px);color:var(--or);text-align:center}
     <div class="card">
       <h2>Mes albums</h2>
       <form id="newAlbum" class="row" style="margin:12px 0"><input id="albumName" placeholder="Nom (ex. Notre année 2026)" required style="flex:1;min-width:180px"><button class="gold">Créer l'album</button></form>
-      <div id="albums"></div><p><button type="button" id="import">Importer les albums de cet appareil</button></p><p id="importMsg" class="small" role="status"></p>
+      <div id="albums"></div><p><button type="button" class="gold wide" id="zip">⬇ Télécharger toutes les photos</button></p><p id="zipMsg" class="small" role="status"></p><p><button type="button" id="import">Importer les albums de cet appareil</button></p><p id="importMsg" class="small" role="status"></p>
     </div>
   </section>
 
@@ -205,6 +205,7 @@ const add=(tag,t,txt)=>{const e=document.createElement(tag);e.style.cssText=`--x
 for(let i=0;i<45;i++)add('i',7+r()*9);
 for(const x of['🎈','🥂','✨','🎉','🍾','⭐','🎈','🎊','✨','🎈'])add('b',11+r()*10,x)}
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 //---------------------------------------------------------------------
@@ -2551,6 +2552,25 @@ $('auth').onsubmit=async e=>{
 function view(v){for(const x of['auth','albumsView','albumView','guest'])$(x).classList.toggle('hide',x!==v);
   $('invites').classList.add('hide')}
 $('logout').onclick=async()=>{await sb.auth.signOut();me=ADMIN=null;cache.clear();try{localStorage.removeItem('nye.admin')}catch(e){}view('auth')};
+$('zip').onclick=async()=>{
+  const b=$('zip'),msg=$('zipMsg');
+  if(!window.JSZip)return msg.textContent='Téléchargement indisponible : vérifie internet puis recharge la page.';
+  b.disabled=true;msg.textContent='Préparation…';
+  try{
+    const zip=new JSZip,root=zip.folder('Reveillon'),albums=await all('albums'),mine=await all('photos'),guests=ADMIN?await rpc('nye_list'):[];
+    const local=t=>{const d=new Date(+t||Date.now());return new Date(d-d.getTimezoneOffset()*60000)};
+    const jobs=mine.map((p,i)=>{const a=albums.find(x=>x.id===p.album),dir=(a?a.name:'Album').replace(/[\\/:*?"<>|.]/g,'-');
+      return{date:local(p.date),path:'Mes photos/'+dir+'/'+(p.date?local(p.date).toISOString().slice(0,10)+'_':'')+String(i+1).padStart(4,'0')+'.jpg',get:async()=>cache.get(p.id)||must(await sb.storage.from('nye-albums').download(p.path))}});
+    guests.forEach((n,i)=>jobs.push({path:'Photos des invités/invite-'+String(i+1).padStart(4,'0')+'.jpg',get:async()=>{const r=await fetch(pub(n));if(!r.ok)throw r.status;return r.blob()}}));
+    if(!jobs.length){msg.textContent='Aucune photo à télécharger.';b.disabled=false;return}
+    let done=0,lost=0;
+    for(let i=0;i<jobs.length;i+=5)await Promise.all(jobs.slice(i,i+5).map(async j=>{try{root.file(j.path,await j.get(),j.date?{date:j.date}:{})}catch(e){lost++}msg.textContent='Photo '+(++done)+' sur '+jobs.length+'…'}));
+    const url=URL.createObjectURL(await zip.generateAsync({type:'blob'})),a=document.createElement('a');
+    a.href=url;a.download='Reveillon-photos.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    msg.textContent=(jobs.length-lost)+' photo(s) dans Reveillon-photos.zip'+(lost?' — '+lost+' manquante(s), réessaie.':'.');
+  }catch(e){msg.textContent='Téléchargement interrompu. Vérifie internet et réessaie.'}
+  b.disabled=false;
+};
 $('import').onclick=async()=>{
   const b=$('import'),msg=$('importMsg');b.disabled=true;
   try{
